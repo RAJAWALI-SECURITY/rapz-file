@@ -40,6 +40,10 @@
   .btn { border: none; padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; transition: 0.2s; font-weight: 500; }
   .btn-danger { background: #fc8181; color: #fff; }
   .btn-danger:hover { background: #f56565; }
+  .btn-primary { background: #667eea; color: #fff; }
+  .btn-primary:hover { background: #5a67d8; }
+  .btn-ghost { background: #edf2f7; color: #4a5568; }
+  .btn-ghost:hover { background: #e2e8f0; }
 
   .search-wrap { padding: 16px 30px; border-bottom: 1px solid #e2e8f0; background: #fff; }
   .search-box { position: relative; }
@@ -64,12 +68,42 @@
   .file-icon { width: 40px; height: 40px; border-radius: 8px; background: #edf2f7; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
   .file-info { flex: 1; min-width: 0; }
   .file-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-original { font-size: 11px; color: #a0aec0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .file-meta { font-size: 12px; color: #a0aec0; margin-top: 2px; }
   .file-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
   .action-btn { width: 34px; height: 34px; border: none; border-radius: 8px; background: #edf2f7; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: 0.2s; text-decoration: none; }
   .action-btn:hover { background: #cbd5e0; }
   .action-btn.delete:hover { background: #fed7d7; }
   .action-btn.share:hover { background: #c6f6d5; }
+  .action-btn.rename:hover { background: #fefcbf; }
+
+  .highlight { background: #fefcbf; border-radius: 2px; padding: 0 2px; }
+
+  /* Modal Rename */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; padding: 24px;
+    width: 100%; max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: pop 0.2s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 6px; }
+  .modal .modal-sub { font-size: 12px; color: #718096; margin-bottom: 16px; word-break: break-all; }
+  .modal input {
+    width: 100%; padding: 10px 12px; border: 2px solid #e2e8f0;
+    border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.2s;
+  }
+  .modal input:focus { border-color: #667eea; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
   .toast {
     position: fixed; bottom: 24px; left: 50%;
@@ -100,7 +134,7 @@
   <div class="search-wrap">
     <div class="search-box">
       <span class="search-icon">🔍</span>
-      <input type="text" id="searchInput" placeholder="Cari file berdasarkan nama...">
+      <input type="text" id="searchInput" placeholder="Cari file berdasarkan nama atau judul...">
       <button class="clear-btn" id="clearSearch" title="Hapus pencarian">✕</button>
     </div>
   </div>
@@ -115,18 +149,57 @@
   </div>
 </div>
 
+<!-- Modal Rename -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal">
+    <h3>✏️ Edit Judul File</h3>
+    <div class="modal-sub" id="renameOriginal"></div>
+    <input type="text" id="renameInput" placeholder="Masukkan judul baru...">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="renameCancel">Batal</button>
+      <button class="btn btn-primary" id="renameSave">Simpan</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 // ===== KONFIGURASI SUPABASE =====
 const SUPABASE_URL = 'https://smxaoyyyxckypttpjbfa.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_RvBGQhiifDlxJnye3BChKQ_e7_5MbGo';
-const BUCKET = 'file'; // huruf kecil, sesuai bucket di database
+const BUCKET = 'file';
 
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let filesCache = [];
 let searchQuery = '';
+let currentRenameName = null;
+
+// ===== TITLE STORAGE (localStorage) =====
+const TITLE_KEY = 'supabase_file_titles_v1';
+function getTitles() {
+  try { return JSON.parse(localStorage.getItem(TITLE_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveTitles(titles) {
+  localStorage.setItem(TITLE_KEY, JSON.stringify(titles));
+}
+function getTitle(fileName) {
+  const titles = getTitles();
+  return titles[fileName] || fileName;
+}
+function setTitle(fileName, newTitle) {
+  const titles = getTitles();
+  if (!newTitle || newTitle === fileName) delete titles[fileName];
+  else titles[fileName] = newTitle;
+  saveTitles(titles);
+}
+function removeTitle(fileName) {
+  const titles = getTitles();
+  delete titles[fileName];
+  saveTitles(titles);
+}
 
 // ===== HELPERS =====
 function formatSize(bytes) {
@@ -149,6 +222,13 @@ function getIcon(type, name) {
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function highlight(text, query) {
+  const esc = escapeHtml(text);
+  if (!query) return esc;
+  const q = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(${q})`, 'gi');
+  return esc.replace(re, '<span class="highlight">$1</span>');
 }
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -176,7 +256,14 @@ function render() {
   const list = document.getElementById('fileList');
   const info = document.getElementById('info');
   const q = searchQuery.trim().toLowerCase();
-  const filtered = q ? filesCache.filter(f => f.name.toLowerCase().includes(q)) : filesCache;
+
+  const filtered = q
+    ? filesCache.filter(f => {
+        const title = getTitle(f.name).toLowerCase();
+        const name = f.name.toLowerCase();
+        return title.includes(q) || name.includes(q);
+      })
+    : filesCache;
 
   info.textContent = q
     ? `${filtered.length} dari ${filesCache.length} file cocok`
@@ -194,25 +281,30 @@ function render() {
     const type = f.metadata?.mimetype || '';
     const size = f.metadata?.size || 0;
     const date = f.created_at ? new Date(f.created_at).toLocaleString('id-ID') : '-';
+    const displayTitle = getTitle(f.name);
+    const showOriginal = displayTitle !== f.name;
 
     const item = document.createElement('div');
     item.className = 'file-item';
     item.innerHTML = `
       <div class="file-icon">${getIcon(type, f.name)}</div>
       <div class="file-info">
-        <div class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
+        <div class="file-name" title="${escapeHtml(displayTitle)}">${highlight(displayTitle, searchQuery)}</div>
+        ${showOriginal ? `<div class="file-original" title="${escapeHtml(f.name)}">📎 ${highlight(f.name, searchQuery)}</div>` : ''}
         <div class="file-meta">${formatSize(size)} · ${date}</div>
       </div>
       <div class="file-actions">
         <a class="action-btn" href="${publicUrl}" target="_blank" title="Buka / lihat">👁️</a>
         <a class="action-btn" href="${publicUrl}" download="${escapeHtml(f.name)}" title="Unduh">⬇️</a>
         <button class="action-btn share" data-url="${publicUrl}" title="Salin link publik">🔗</button>
+        <button class="action-btn rename" data-name="${escapeHtml(f.name)}" data-title="${escapeHtml(displayTitle)}" title="Edit judul">✏️</button>
         <button class="action-btn delete" data-name="${escapeHtml(f.name)}" title="Hapus">🗑️</button>
       </div>
     `;
     list.appendChild(item);
   });
 
+  // Share (copy link)
   list.querySelectorAll('.share').forEach(btn => {
     btn.addEventListener('click', async () => {
       const url = btn.dataset.url;
@@ -228,12 +320,21 @@ function render() {
     });
   });
 
+  // Rename
+  list.querySelectorAll('.rename').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openRenameModal(btn.dataset.name, btn.dataset.title);
+    });
+  });
+
+  // Delete
   list.querySelectorAll('.delete').forEach(btn => {
     btn.addEventListener('click', async () => {
       const name = btn.dataset.name;
       if (!confirm(`Hapus file "${name}"?`)) return;
       const { error } = await sbClient.storage.from(BUCKET).remove([name]);
       if (error) return showToast('Gagal hapus: ' + error.message);
+      removeTitle(name);
       showToast('File dihapus');
       loadFiles();
     });
@@ -247,7 +348,11 @@ async function handleFiles(fileList) {
 
   let ok = 0, fail = 0;
   for (const file of files) {
-    const path = `${Date.now()}-${file.name}`;
+    // Simpan dengan nama asli + timestamp di belakang agar tidak bentrok
+    const ext = file.name.includes('.') ? '.' + file.name.split('.').pop() : '';
+    const base = ext ? file.name.slice(0, -ext.length) : file.name;
+    const path = `${base}_${Date.now()}${ext}`;
+
     showToast(`Uploading ${file.name}...`);
     const { error } = await sbClient.storage
       .from(BUCKET)
@@ -258,11 +363,47 @@ async function handleFiles(fileList) {
       showToast(`Gagal upload ${file.name}: ${error.message}`);
     } else {
       ok++;
+      // Simpan judul default = nama asli file
+      setTitle(path, file.name);
     }
   }
   if (ok > 0) showToast(`${ok} file berhasil di-upload${fail ? `, ${fail} gagal` : ''}`);
   loadFiles();
 }
+
+// ===== RENAME MODAL =====
+function openRenameModal(fileName, currentTitle) {
+  currentRenameName = fileName;
+  document.getElementById('renameOriginal').textContent = `Nama file di storage: ${fileName}`;
+  document.getElementById('renameInput').value = currentTitle || '';
+  document.getElementById('renameModal').classList.add('show');
+  setTimeout(() => {
+    const inp = document.getElementById('renameInput');
+    inp.focus(); inp.select();
+  }, 50);
+}
+function closeRenameModal() {
+  currentRenameName = null;
+  document.getElementById('renameModal').classList.remove('show');
+}
+document.getElementById('renameCancel').addEventListener('click', closeRenameModal);
+document.getElementById('renameModal').addEventListener('click', e => {
+  if (e.target.id === 'renameModal') closeRenameModal();
+});
+document.getElementById('renameSave').addEventListener('click', async () => {
+  const newTitle = document.getElementById('renameInput').value.trim();
+  if (!newTitle) { showToast('Judul tidak boleh kosong'); return; }
+  if (currentRenameName != null) {
+    setTitle(currentRenameName, newTitle);
+    showToast('Judul diperbarui');
+    closeRenameModal();
+    render();
+  }
+});
+document.getElementById('renameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('renameSave').click();
+  if (e.key === 'Escape') closeRenameModal();
+});
 
 // ===== SEARCH =====
 const searchInput = document.getElementById('searchInput');
@@ -305,6 +446,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (names.length === 0) return;
     const { error } = await sbClient.storage.from(BUCKET).remove(names);
     if (error) return showToast('Gagal hapus: ' + error.message);
+    // Bersihkan semua title
+    localStorage.removeItem(TITLE_KEY);
     showToast('Semua file dihapus');
     loadFiles();
   });
