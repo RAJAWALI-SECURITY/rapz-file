@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Penyimpanan File Sederhana</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #333;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    overflow: hidden;
+  }
+  header {
+    background: #4a5568;
+    color: #fff;
+    padding: 24px 30px;
+  }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+  .upload-area {
+    padding: 30px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .dropzone {
+    border: 2px dashed #a0aec0;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: #f7fafc;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: #667eea;
+    background: #ebf4ff;
+  }
+  .dropzone .icon { font-size: 40px; margin-bottom: 10px; }
+  .dropzone p { color: #718096; font-size: 14px; }
+  .dropzone .hint { font-size: 12px; margin-top: 6px; color: #a0aec0; }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 30px;
+    background: #f7fafc;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .toolbar .info { font-size: 13px; color: #718096; }
+  .btn {
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: 0.2s;
+    font-weight: 500;
+  }
+  .btn-danger { background: #fc8181; color: #fff; }
+  .btn-danger:hover { background: #f56565; }
+  .btn-primary { background: #667eea; color: #fff; }
+  .btn-primary:hover { background: #5a67d8; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* Search bar */
+  .search-wrap {
+    padding: 16px 30px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+    position: relative;
+  }
+  .search-box {
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 12px 40px 12px 42px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    background: #f7fafc;
+  }
+  .search-box input:focus {
+    border-color: #667eea;
+    background: #fff;
+  }
+  .search-box .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    color: #a0aec0;
+    pointer-events: none;
+  }
+  .search-box .clear-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #e2e8f0;
+    border: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 12px;
+    color: #4a5568;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: 0.2s;
+  }
+  .search-box .clear-btn:hover { background: #cbd5e0; }
+  .search-box .clear-btn.visible { display: flex; }
+
+  .file-list { padding: 10px 30px 30px; }
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #a0aec0;
+    font-size: 14px;
+  }
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    border-radius: 10px;
+    transition: background 0.15s;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .file-item:hover { background: #f7fafc; }
+  .file-icon {
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    background: #edf2f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file-original {
+    font-size: 11px;
+    color: #a0aec0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .file-meta { font-size: 12px; color: #a0aec0; margin-top: 2px; }
+  .file-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .action-btn {
+    width: 34px; height: 34px;
+    border: none;
+    border-radius: 8px;
+    background: #edf2f7;
+    cursor: pointer;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: 0.2s;
+    text-decoration: none;
+  }
+  .action-btn:hover { background: #cbd5e0; }
+  .action-btn.delete:hover { background: #fed7d7; }
+  .action-btn.rename:hover { background: #fefcbf; }
+
+  /* Modal rename */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    padding: 24px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: pop 0.2s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 6px; }
+  .modal .modal-sub {
+    font-size: 12px;
+    color: #718096;
+    margin-bottom: 16px;
+    word-break: break-all;
+  }
+  .modal input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .modal input:focus { border-color: #667eea; }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .btn-ghost {
+    background: #edf2f7;
+    color: #4a5568;
+  }
+  .btn-ghost:hover { background: #e2e8f0; }
+
+  .highlight {
+    background: #fefcbf;
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #2d3748;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 13px;
+    opacity: 0;
+    transition: 0.3s;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📁 Penyimpanan File</h1>
+    <p>Simpan file Anda langsung di browser (IndexedDB)</p>
+  </header>
+
+  <div class="upload-area">
+    <div class="dropzone" id="dropzone">
+      <div class="icon">☁️</div>
+      <p>Klik atau tarik file ke sini untuk menyimpan</p>
+      <p class="hint">File disimpan lokal di browser Anda</p>
+    </div>
+    <input type="file" id="fileInput" multiple hidden>
+  </div>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Cari file berdasarkan nama atau judul...">
+      <button class="clear-btn" id="clearSearch" title="Hapus pencarian">✕</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <span class="info" id="info">0 file tersimpan</span>
+    <button class="btn btn-danger" id="clearAll">Hapus Semua</button>
+  </div>
+
+  <div class="file-list" id="fileList">
+    <div class="empty">Belum ada file tersimpan.</div>
+  </div>
+</div>
+
+<!-- Modal Rename -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal">
+    <h3>✏️ Edit Judul File</h3>
+    <div class="modal-sub" id="renameOriginal"></div>
+    <input type="text" id="renameInput" placeholder="Masukkan judul baru...">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="renameCancel">Batal</button>
+      <button class="btn btn-primary" id="renameSave">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DB_NAME = 'FileStorageDB';
+const STORE = 'files';
+const DB_VERSION = 2; // naikkan versi karena ada field baru (title)
+let db;
+let allFiles = [];
+let searchQuery = '';
+let currentRenameId = null;
+
+// Buka database
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const database = e.target.result;
+      let store;
+      if (!database.objectStoreNames.contains(STORE)) {
+        store = database.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      } else {
+        store = e.target.transaction.objectStore(STORE);
+      }
+      // Pastikan index title tidak error (tidak wajib)
+      if (!store.indexNames.contains('title')) {
+        try { store.createIndex('title', 'title', { unique: false }); } catch(_) {}
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+// Tambah file (dengan judul default = nama file)
+function addFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      store.add({
+        name: file.name,          // nama asli file
+        title: file.name,         // judul (bisa diedit)
+        type: file.type,
+        size: file.size,
+        data: reader.result,
+        date: Date.now()
+      });
+      tx.oncomplete = resolve;
+      tx.onerror = e => reject(e.target.error);
+    };
+    reader.onerror = e => reject(e.target.error);
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// Ambil semua file
+function getAllFiles() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+// Update judul
+function updateTitle(id, newTitle) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const req = store.get(id);
+    req.onsuccess = () => {
+      const data = req.result;
+      if (!data) return reject(new Error('File tidak ditemukan'));
+      data.title = newTitle;
+      store.put(data);
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+// Hapus file
+function deleteFile(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+// Hapus semua
+function clearAllFiles() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = resolve;
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+// Format ukuran
+function formatSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+}
+
+// Ikon berdasarkan tipe
+function getIcon(type, name) {
+  if (!type) type = '';
+  if (type.startsWith('image/')) return '🖼️';
+  if (type.startsWith('video/')) return '🎬';
+  if (type.startsWith('audio/')) return '🎵';
+  if (type.includes('pdf')) return '📄';
+  if (type.includes('zip') || type.includes('rar')) return '🗜️';
+  if (type.includes('word') || /\.(doc|docx)$/i.test(name)) return '📝';
+  if (type.includes('excel') || /\.(xls|xlsx)$/i.test(name)) return '📊';
+  if (type.includes('text')) return '📃';
+  return '📁';
+}
+
+// Escape HTML
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[m]));
+}
+
+// Highlight teks pencarian
+function highlight(text, query) {
+  const esc = escapeHtml(text);
+  if (!query) return esc;
+  const q = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(${q})`, 'gi');
+  return esc.replace(re, '<span class="highlight">$1</span>');
+}
+
+// Render daftar file (dengan filter pencarian)
+async function render() {
+  allFiles = await getAllFiles();
+
+  const list = document.getElementById('fileList');
+  const info = document.getElementById('info');
+
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = q
+    ? allFiles.filter(f => {
+        const title = (f.title || '').toLowerCase();
+        const name = (f.name || '').toLowerCase();
+        return title.includes(q) || name.includes(q);
+      })
+    : allFiles;
+
+  // Update info
+  if (q) {
+    info.textContent = `${filtered.length} dari ${allFiles.length} file cocok`;
+  } else {
+    info.textContent = `${allFiles.length} file tersimpan`;
+  }
+
+  if (filtered.length === 0) {
+    list.innerHTML = q
+      ? `<div class="empty">🔍 Tidak ada file yang cocok dengan "<b>${escapeHtml(searchQuery)}</b>"</div>`
+      : '<div class="empty">Belum ada file tersimpan.</div>';
+    return;
+  }
+
+  list.innerHTML = '';
+  filtered
+    .sort((a, b) => b.date - a.date)
+    .forEach(f => {
+      const blob = new Blob([f.data], { type: f.type || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const displayTitle = f.title || f.name;
+      const showOriginal = f.title && f.title !== f.name;
+
+      const item = document.createElement('div');
+      item.className = 'file-item';
+      item.innerHTML = `
+        <div class="file-icon">${getIcon(f.type || '', f.name)}</div>
+        <div class="file-info">
+          <div class="file-name" title="${escapeHtml(displayTitle)}">${highlight(displayTitle, searchQuery)}</div>
+          ${showOriginal
+            ? `<div class="file-original" title="${escapeHtml(f.name)}">📎 ${highlight(f.name, searchQuery)}</div>`
+            : ''}
+          <div class="file-meta">${formatSize(f.size)} · ${new Date(f.date).toLocaleString('id-ID')}</div>
+        </div>
+        <div class="file-actions">
+          <a class="action-btn" href="${url}" download="${escapeHtml(f.name)}" title="Unduh">⬇️</a>
+          <button class="action-btn" data-preview="${url}" data-type="${escapeHtml(f.type || '')}" title="Lihat">👁️</button>
+          <button class="action-btn rename" data-id="${f.id}" data-title="${escapeHtml(displayTitle)}" title="Edit judul">✏️</button>
+          <button class="action-btn delete" data-id="${f.id}" title="Hapus">🗑️</button>
+        </div>
+      `;
+      list.appendChild(item);
+    });
+
+  // Hapus
+  list.querySelectorAll('.delete').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await deleteFile(Number(btn.dataset.id));
+      showToast('File dihapus');
+      render();
+    });
+  });
+
+  // Preview
+  list.querySelectorAll('[data-preview]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      window.open(btn.dataset.preview, '_blank');
+    });
+  });
+
+  // Rename
+  list.querySelectorAll('.rename').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openRenameModal(Number(btn.dataset.id), btn.dataset.title);
+    });
+  });
+}
+
+// ===== Modal Rename =====
+function openRenameModal(id, currentTitle) {
+  currentRenameId = id;
+  const file = allFiles.find(f => f.id === id);
+  document.getElementById('renameOriginal').textContent = file ? `Nama asli: ${file.name}` : '';
+  document.getElementById('renameInput').value = currentTitle || '';
+  const modal = document.getElementById('renameModal');
+  modal.classList.add('show');
+  setTimeout(() => {
+    const inp = document.getElementById('renameInput');
+    inp.focus();
+    inp.select();
+  }, 50);
+}
+
+function closeRenameModal() {
+  currentRenameId = null;
+  document.getElementById('renameModal').classList.remove('show');
+}
+
+document.getElementById('renameCancel').addEventListener('click', closeRenameModal);
+document.getElementById('renameModal').addEventListener('click', e => {
+  if (e.target.id === 'renameModal') closeRenameModal();
+});
+document.getElementById('renameSave').addEventListener('click', async () => {
+  const newTitle = document.getElementById('renameInput').value.trim();
+  if (!newTitle) {
+    showToast('Judul tidak boleh kosong');
+    return;
+  }
+  if (currentRenameId != null) {
+    await updateTitle(currentRenameId, newTitle);
+    showToast('Judul diperbarui');
+    closeRenameModal();
+    render();
+  }
+});
+document.getElementById('renameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('renameSave').click();
+  if (e.key === 'Escape') closeRenameModal();
+});
+
+// ===== Toast =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ===== Proses file =====
+async function handleFiles(fileList) {
+  const files = Array.from(fileList);
+  if (files.length === 0) return;
+  for (const file of files) {
+    try {
+      await addFile(file);
+    } catch (err) {
+      showToast(`Gagal menyimpan ${file.name}`);
+    }
+  }
+  showToast(`${files.length} file disimpan`);
+  render();
+}
+
+// ===== Search =====
+const searchInput = document.getElementById('searchInput');
+const clearSearchBtn = document.getElementById('clearSearch');
+
+let searchTimer = null;
+searchInput.addEventListener('input', e => {
+  searchQuery = e.target.value;
+  clearSearchBtn.classList.toggle('visible', searchQuery.length > 0);
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 120); // debounce
+});
+
+clearSearchBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  searchQuery = '';
+  clearSearchBtn.classList.remove('visible');
+  searchInput.focus();
+  render();
+});
+
+// ===== Init =====
+document.addEventListener('DOMContentLoaded', async () => {
+  await openDB();
+  await render();
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    handleFiles(e.target.files);
+    fileInput.value = '';
+  });
+
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dragover');
+  });
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  document.getElementById('clearAll').addEventListener('click', async () => {
+    if (confirm('Hapus semua file yang tersimpan?')) {
+      await clearAllFiles();
+      showToast('Semua file dihapus');
+      render();
+    }
+  });
+});
+</script>
+</body>
+</html>
