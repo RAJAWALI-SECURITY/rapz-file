@@ -121,9 +121,8 @@
 // ===== KONFIGURASI SUPABASE =====
 const SUPABASE_URL = 'https://smxaoyyyxckypttpjbfa.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_RvBGQhiifDlxJnye3BChKQ_e7_5MbGo';
-const BUCKET = 'FILE';
+const BUCKET = 'file'; // huruf kecil, sesuai bucket di database
 
-// Gunakan nama variabel berbeda agar tidak konflik dengan library global "supabase"
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let filesCache = [];
@@ -246,6 +245,7 @@ async function handleFiles(fileList) {
   const files = Array.from(fileList);
   if (files.length === 0) return;
 
+  let ok = 0, fail = 0;
   for (const file of files) {
     const path = `${Date.now()}-${file.name}`;
     showToast(`Uploading ${file.name}...`);
@@ -254,10 +254,13 @@ async function handleFiles(fileList) {
       .upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
     if (error) {
       console.error(error);
+      fail++;
       showToast(`Gagal upload ${file.name}: ${error.message}`);
+    } else {
+      ok++;
     }
   }
-  showToast('Upload selesai');
+  if (ok > 0) showToast(`${ok} file berhasil di-upload${fail ? `, ${fail} gagal` : ''}`);
   loadFiles();
 }
 
